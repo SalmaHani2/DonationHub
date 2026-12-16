@@ -1,118 +1,166 @@
-
 # DonationHub
 
-A RESTful Donation Management Platform built with **ASP.NET Core Web API and .NET 10**, following **Clean Architecture**, **Domain-Driven Design (DDD)**, and **CQRS** principles.
-
-DonationHub provides a structured backend for managing donation campaigns, organizing categories, handling user authentication, processing donations, and generating donation receipts.
-
-The project focuses on maintainability, separation of concerns, security, testability, data consistency, and reliable business logic through modern .NET development practices.
-
----
+A RESTful Donation Management API built with **ASP.NET Core 10**, **C#**, and **SQL Server**. The project follows Clean Architecture and Domain-Driven Design principles, with CQRS, secure authentication, authorization, caching, localization, and concurrency handling.
 
 ## Table of Contents
 
 - [Features](#features)
-- [Architecture Layers](#architecture-layers)
+- [Architecture](#architecture)
 - [Technologies Used](#technologies-used)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
 - [Database Setup](#database-setup)
-- [Default Admin Account](#default-admin-account)
-- [JWT Configuration](#jwt-configuration)
 - [Authentication and Authorization](#authentication-and-authorization)
 - [API Endpoints](#api-endpoints)
-- [Development Practices](#development-practices)
 - [Caching Strategy](#caching-strategy)
 - [Localization](#localization)
 - [Rate Limiting](#rate-limiting)
 - [Concurrency and Data Consistency](#concurrency-and-data-consistency)
 - [Donation and Receipt Management](#donation-and-receipt-management)
-- [Unit Testing](#unit-testing)
 - [Error Handling](#error-handling)
+- [Testing](#testing)
 - [Design Decisions and Trade-offs](#design-decisions-and-trade-offs)
 - [Security Considerations](#security-considerations)
-- [License](#license)
 
 ---
 
 ## Features
 
-- RESTful API built with ASP.NET Core 10.
-- Clean Architecture and Domain-Driven Design.
-- CQRS using MediatR.
-- JWT authentication and refresh token rotation.
-- Role-based authorization and resource ownership validation.
-- Campaign and category management.
-- Donation processing and campaign raised amount tracking.
-- Optimistic concurrency using SQL Server RowVersion.
-- Concurrent donation handling with retry logic.
-- Unique receipt number generation using SQL Server Sequence.
-- Dynamic PDF receipt generation using QuestPDF.
-- Distributed caching using IDistributedCache.
-- In-memory caching using IMemoryCache.
-- English and Arabic localization.
-- Configurable rate limiting policies.
-- URL-based API versioning.
-- FluentValidation with MediatR pipeline behaviors.
-- Result Pattern and centralized ProblemDetails error handling.
-- Soft Delete and EF Core global query filters.
-- Unit testing using xUnit, Moq, and FluentAssertions.
+- **Clean Architecture:** Separation of concerns across Domain, Application, Infrastructure, and API layers.
+- **Domain-Driven Design:** Rich domain models and encapsulated business rules.
+- **CQRS:** Separation of commands and queries using MediatR.
+- **RESTful API:** Versioned API endpoints following REST conventions.
+- **Authentication:** JWT-based authentication with access and refresh tokens.
+- **Refresh Token Rotation:** Secure refresh token lifecycle management.
+- **Role-Based Authorization:** Admin, CampaignManager, and Donor roles.
+- **Resource Ownership:** Users can only manage resources they are authorized to access.
+- **Campaign Management:** Create, update, retrieve, and manage donation campaigns.
+- **Category Management:** Organize campaigns through categories.
+- **Donation Management:** Support donation operations with business validation.
+- **Concurrency Handling:** Protect campaign raised amounts against concurrent donation updates using SQL Server RowVersion and retry handling.
+- **Caching:** Cache-aside strategy using IMemoryCache and IDistributedCache.
+- **Localization:** English and Arabic support.
+- **Rate Limiting:** Different rate-limiting policies for general API requests, authentication, and donations.
+- **API Versioning:** URL-based API versioning.
+- **Validation:** Request validation using FluentValidation.
+- **Result Pattern:** Explicit handling of successful and failed application operations.
+- **Problem Details:** Consistent API error responses.
+- **Soft Delete:** Preserve records while preventing deleted entities from appearing in normal queries.
+- **Unit Testing:** Test application behavior using xUnit, Moq, and FluentAssertions.
 
 ---
 
-## Architecture Layers
+## Architecture
 
-DonationHub follows Clean Architecture, organizing the application into independent layers with clearly defined responsibilities.
+The project follows **Clean Architecture**, ensuring that business rules remain independent of infrastructure and presentation concerns.
+
+### Project Structure
+
+```text
+DonationHub/
+│
+├── DonationHub.Domain/
+│   ├── Common/
+│   ├── Entities/
+│   ├── Enums/
+│   ├── Exceptions/
+│   └── ValueObjects/
+│
+├── DonationHub.Application/
+│   ├── Abstractions/
+│   ├── Behaviors/
+│   ├── Common/
+│   ├── Features/
+│   │   ├── Auth/
+│   │   ├── Campaigns/
+│   │   ├── Categories/
+│   │   └── Donations/
+│   └── DependencyInjection.cs
+│
+├── DonationHub.Infrastructure/
+│   ├── Identity/
+│   ├── Persistence/
+│   ├── Repositories/
+│   ├── Services/
+│   └── DependencyInjection.cs
+│
+├── DonationHub.Api/
+│   ├── Controllers/
+│   ├── Extensions/
+│   ├── Middleware/
+│   ├── Options/
+│   ├── Resources/
+│   └── Program.cs
+│
+└── DonationHub.UnitTests/
+    ├── Application/
+    ├── Domain/
+    └── ...
+```
+
+*The structure above illustrates the main architectural areas; individual folders may contain additional files and features.*
+
+### Architecture Layers
 
 | Layer | Responsibility |
 |---|---|
-| Domain | Contains entities, value objects, enums, and business rules. |
-| Application | Contains application logic, CQRS requests, handlers, abstractions, and validation. |
-| Infrastructure | Implements persistence, repositories, Identity, caching, and external concerns. |
-| API | Exposes RESTful endpoints and handles HTTP requests and responses. |
-| UnitTests | Tests domain behavior and application logic. |
+| **Domain** | Contains entities, value objects, enums, and core business rules. |
+| **Application** | Contains use cases, CQRS handlers, DTOs, validators, and abstractions. |
+| **Infrastructure** | Implements persistence, repositories, Identity, and external service integrations. |
+| **API** | Exposes HTTP endpoints, configures middleware, authentication, authorization, and dependency injection. |
 
 ### Dependency Direction
 
-The architecture follows the Dependency Rule:
+The dependency direction follows the Clean Architecture principle:
 
-- Domain is independent of other layers.
-- Application depends on Domain.
-- Infrastructure implements abstractions defined by Application.
-- API acts as the entry point and composition root.
+```text
+API
+ │
+ ▼
+Infrastructure ─────► Application
+                         │
+                         ▼
+                       Domain
+```
 
-This keeps business logic independent of infrastructure and presentation concerns.
+The Domain layer does not depend on infrastructure or API implementation details.
 
-### Vertical Slice Architecture
+### CQRS and Vertical Slice Architecture
 
-Features are organized around their functionality rather than grouping all code by technical type.
+The application uses CQRS to separate operations that modify application state from operations that retrieve data.
 
-Each feature contains the operations and related components needed to implement its use case.
+- **Commands:** Represent operations that change application state.
+- **Queries:** Represent operations that retrieve data.
+- **Handlers:** Execute the corresponding command or query.
+- **Validators:** Validate incoming requests before execution.
 
-This improves feature discoverability, maintainability, and separation of concerns.
+MediatR is used to dispatch commands and queries to their handlers.
+
+This approach keeps related request logic organized and reduces coupling between API endpoints and business operations.
 
 ---
 
 ## Technologies Used
 
-| Category | Technology |
+| Technology | Purpose |
 |---|---|
-| Language | C# |
-| Framework | .NET 10 |
-| Backend | ASP.NET Core Web API |
-| Database | SQL Server |
-| ORM | Entity Framework Core |
-| Authentication | ASP.NET Core Identity & JWT |
-| Mediation | MediatR 12.5.0 |
-| Validation | FluentValidation |
-| API Documentation | OpenAPI & Scalar |
-| Caching | IMemoryCache & IDistributedCache |
-| Localization | ASP.NET Core Localization |
-| API Versioning | Asp.Versioning |
-| PDF Generation | QuestPDF |
-| Testing | xUnit |
-| Mocking | Moq 4.18.4 |
-| Assertions | FluentAssertions 7.0.0 |
+| C# | Main programming language |
+| .NET 10 | Development platform |
+| ASP.NET Core Web API | API development |
+| SQL Server | Relational database |
+| Entity Framework Core | ORM and database access |
+| ASP.NET Core Identity | User and role management |
+| JWT | Authentication |
+| MediatR | CQRS implementation |
+| FluentValidation | Request validation |
+| Scalar / OpenAPI | API documentation |
+| IMemoryCache | In-memory caching |
+| IDistributedCache | Distributed caching |
+| ASP.NET Core Localization | Arabic and English localization |
+| Asp.Versioning | API versioning |
+| xUnit | Unit testing |
+| Moq | Mocking dependencies |
+| FluentAssertions | Readable test assertions |
 
 ---
 
@@ -122,10 +170,10 @@ This improves feature discoverability, maintainability, and separation of concer
 
 Make sure you have the following installed:
 
-- .NET 10 SDK
-- SQL Server
-- Visual Studio 2022 or Visual Studio Code
-- Git
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [SQL Server](https://www.microsoft.com/en-us/sql-server)
+- [Git](https://git-scm.com/)
+- Visual Studio or Visual Studio Code (optional)
 
 ### 1. Clone the Repository
 
@@ -134,430 +182,246 @@ git clone https://github.com/SalmaHani2/DonationHub.git
 cd DonationHub
 ```
 
-### 2. Configure User Secrets
+### 2. Configure Application Settings
 
-The project uses ASP.NET Core User Secrets to store sensitive configuration values outside the source code.
+Configure the required connection string and application settings using User Secrets or environment variables.
 
-Navigate to the API project directory:
+Do not commit passwords, JWT signing keys, or other sensitive configuration values.
 
-```bash
-cd path/to/DonationHub.Api
-```
-
-Initialize User Secrets if they have not already been initialized:
+### 3. Restore Dependencies
 
 ```bash
-dotnet user-secrets init
+dotnet restore
 ```
 
-Configure the database connection string:
+### 4. Apply Database Migrations
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "YOUR_CONNECTION_STRING"
+dotnet ef database update --project DonationHub.Infrastructure --startup-project DonationHub.Api
 ```
 
-Configure JWT settings:
-
-```bash
-dotnet user-secrets set "Jwt:Secret" "YOUR_LONG_RANDOM_SECRET_KEY"
-dotnet user-secrets set "Jwt:Issuer" "DonationHub"
-dotnet user-secrets set "Jwt:Audience" "DonationHub"
-dotnet user-secrets set "Jwt:AccessTokenExpirationMinutes" "15"
-```
-
-Configure the default administrator credentials:
-
-```bash
-dotnet user-secrets set "SeedAdmin:Email" "admin@example.com"
-dotnet user-secrets set "SeedAdmin:Password" "YOUR_STRONG_PASSWORD"
-```
-
-Configure other required settings according to the application's option classes.
-
-**Important:** Never commit passwords, database credentials, or JWT signing keys to source control.
-
-### 3. Apply Database Migrations
-
-From the solution directory:
-
-```bash
-dotnet ef database update --project path/to/DonationHub.Infrastructure.csproj --startup-project path/to/DonationHub.Api.csproj
-```
-
-This applies the existing Entity Framework Core migrations and creates or updates the database schema.
-
-### 4. Build the Project
+### 5. Build the Solution
 
 ```bash
 dotnet build
 ```
 
-### 5. Run the API
+### 6. Run the API
 
 ```bash
-dotnet run --project path/to/DonationHub.Api.csproj
+dotnet run --project DonationHub.Api
 ```
 
-### 6. Explore the API
-
-Once the application is running, access Scalar:
-
-```text
-/scalar/v1
-```
-
-Scalar provides an interactive interface for exploring and testing the available API endpoints.
+Once the application is running, open the Scalar API documentation endpoint configured by the application.
 
 ---
 
 ## Configuration
 
-DonationHub uses strongly typed configuration options to manage application settings.
+The application uses strongly typed configuration options to organize settings and validate configuration at startup.
 
-Sensitive values should be provided through User Secrets during local development or environment variables in production.
+Main configuration sections include:
 
-### Main Configuration Sections
-
-| Configuration | Purpose |
+| Section | Purpose |
 |---|---|
-| ConnectionStrings | Database connection settings. |
-| Jwt | JWT authentication and token settings. |
-| SeedAdmin | Default administrator credentials. |
-| DonationOptions | Donation-related configuration values. |
-| CacheOptions | Cache configuration and expiration settings. |
-| RateLimitOptions | Rate limiting policies and limits. |
-| CorsOptions | Allowed origins and CORS policies. |
+| `ConnectionStrings` | SQL Server database connection |
+| `Jwt` | JWT authentication settings |
+| `SeedAdmin` | Initial administrator account configuration |
+| `DonationOptions` | Donation business constraints |
+| `CacheOptions` | Cache configuration |
+| `RateLimitOptions` | Rate-limiting policies |
+| `CorsOptions` | Allowed cross-origin origins |
 
-### Configuration Validation
+### Donation Options
 
-The application validates important configuration options during startup using `ValidateOnStart`.
+Donation configuration includes business constraints such as:
 
-This helps identify missing or invalid configuration values before processing requests.
+- Minimum donation amount: `1.00`
+- Maximum donation amount: `10000.00`
+- Supported donation currency: `USD`
+
+Configuration options are validated during application startup using `ValidateOnStart` where configured.
+
+### JWT Configuration
+
+The authentication configuration includes:
+
+- Access token lifetime: 15 minutes.
+- Refresh token lifetime: 7 days.
+- Signing key and issuer/audience validation settings.
+
+Sensitive values should be provided through environment variables or User Secrets.
 
 ---
 
 ## Database Setup
 
-Entity Framework Core is used as the ORM for SQL Server.
+DonationHub uses SQL Server with Entity Framework Core.
 
-The application uses:
+The Infrastructure layer is responsible for database access and persistence.
 
-- Code-First Migrations.
-- Fluent API configurations.
-- Repository Pattern.
-- Unit of Work.
-- Global Query Filters where appropriate.
-- SQL Server RowVersion for optimistic concurrency.
-- SQL Server Sequence for receipt number generation.
+### Entity Framework Core
 
-Database schema changes are managed through EF Core migrations.
+EF Core is used for:
 
----
+- Entity configuration.
+- Database migrations.
+- Relationships and constraints.
+- Query execution.
+- Persistence operations.
 
-## Default Admin Account
+### Repository and Unit of Work
 
-DonationHub supports creating a default administrator account during application initialization.
+The application uses Repository and Unit of Work abstractions to separate business logic from database implementation details.
 
-### Configure Admin Credentials
+- Repositories provide data access operations.
+- Unit of Work coordinates persistence operations.
+- Application handlers depend on abstractions rather than directly depending on the database context.
 
-Provide the default administrator credentials through User Secrets:
+### Soft Delete
 
-```bash
-dotnet user-secrets set "SeedAdmin:Email" "admin@example.com"
-dotnet user-secrets set "SeedAdmin:Password" "YOUR_STRONG_PASSWORD"
-```
+Soft deletion allows records to be marked as deleted without physically removing them from the database.
 
-Use the exact configuration keys defined by the project's SeedAdmin options.
-
-### How It Works
-
-1. Configure the administrator email and password.
-2. Start the application.
-3. The admin seeding process checks whether the default administrator already exists.
-4. If the account does not exist, it creates the administrator account with the appropriate administrative role.
-5. If the account already exists, it avoids creating a duplicate account.
-
-After successful initialization, authenticate through:
-
-```http
-POST /api/v1/auth/login
-```
-
-**Security Note:** The default administrator password must be stored securely and should never be committed to the repository.
-
----
-
-## JWT Configuration
-
-DonationHub uses JSON Web Tokens (JWT) for securing authenticated API requests.
-
-### Required Settings
-
-| Setting | Description |
-|---|---|
-| Secret | Secret signing key used to sign and validate tokens. |
-| Issuer | Identifies the token issuer. |
-| Audience | Identifies the intended token recipient. |
-| AccessTokenExpirationMinutes | Defines the access token lifetime. |
-
-### Configure JWT Using User Secrets
-
-```bash
-dotnet user-secrets set "Jwt:Secret" "YOUR_LONG_RANDOM_SECRET_KEY"
-dotnet user-secrets set "Jwt:Issuer" "DonationHub"
-dotnet user-secrets set "Jwt:Audience" "DonationHub"
-dotnet user-secrets set "Jwt:AccessTokenExpirationMinutes" "15"
-```
-
-### Token Management
-
-The authentication system supports:
-
-- Access token generation.
-- Refresh token generation.
-- Refresh token rotation.
-- Token validation.
-- Authenticated user identification.
-- Logout functionality.
-
-Access tokens have a configured lifetime of 15 minutes, while refresh tokens have a lifetime of 7 days.
-
-Refresh token rotation replaces the previously issued refresh token with a new one.
+This helps preserve historical data while ensuring deleted records are excluded from normal application queries.
 
 ---
 
 ## Authentication and Authorization
 
-DonationHub uses ASP.NET Core Identity and JWT to secure API access.
+DonationHub uses ASP.NET Core Identity and JWT authentication.
 
-### User Roles
+### Authentication Flow
 
-The application defines three main roles:
+The authentication system supports:
 
-- **Admin:** Administrative access.
-- **CampaignManager:** Campaign management permissions.
-- **Donor:** Donation-related permissions.
+- User registration.
+- User login.
+- Access token generation.
+- Refresh token generation.
+- Refresh token rotation.
+- Logout.
+- Retrieving the authenticated user's profile.
+
+### Token Lifetimes
+
+| Token | Lifetime |
+|---|---|
+| Access Token | 15 minutes |
+| Refresh Token | 7 days |
+
+Refresh tokens are managed separately from access tokens, allowing clients to obtain new access tokens without repeatedly submitting their credentials.
 
 ### Role-Based Authorization
 
-Role-based authorization determines whether a user has permission to perform a particular category of operation.
+The application defines the following roles:
 
-However, having the required role does not automatically grant access to every resource.
+| Role | Responsibility |
+|---|---|
+| Admin | Administrative operations |
+| CampaignManager | Campaign management |
+| Donor | Donation-related operations |
 
-### Resource Ownership Authorization
+### Resource Ownership
 
-For ownership-restricted operations, DonationHub checks whether the authenticated user owns the requested resource.
+Role-based authorization alone is not sufficient for protecting user-owned resources.
 
-For example, a CampaignManager should not be allowed to update another manager's campaign simply because both users share the same role.
+For example, two users may both have the `CampaignManager` role, but one should not automatically be allowed to update the other user's campaign.
 
-The authorization process considers:
+Therefore, authorization also considers resource ownership.
 
-1. Whether the user is authenticated.
-2. Whether the user has the required role.
-3. Whether the user owns the requested resource.
-
-This provides an additional authorization layer beyond role checks.
+The application checks whether the authenticated user is authorized to access or modify the requested resource.
 
 ### Why Return 404 Instead of 403?
 
-For ownership-restricted resources, DonationHub uses 404 Not Found when the requested resource is not accessible to the current user.
+When a user attempts to access a resource belonging to another user, returning `404 Not Found` can prevent revealing whether that resource exists.
 
-This avoids revealing whether another user's resource exists.
-
-Returning 403 Forbidden can reveal that a resource exists even though the current user cannot access it.
-
-A 403 response remains appropriate when the application intentionally exposes the resource's existence but denies the requested operation.
+This avoids exposing information about resources the current user does not own.
 
 ---
 
 ## API Endpoints
 
-All API endpoints use the following base route:
-
-```text
-/api/v1
-```
+The API uses URL-based versioning with the `/api/v1` prefix.
 
 ### Authentication
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/auth/register` | Register a new user. |
-| POST | `/auth/login` | Authenticate a user. |
-| POST | `/auth/refresh` | Refresh access token. |
-| POST | `/auth/logout` | Logout the current user. |
-| GET | `/auth/me` | Get the current authenticated user. |
-| GET | `/admin/staff` | Get staff members. |
+Base route:
 
-### Categories
+```text
+/api/v1/auth
+```
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/categories` | Get all categories. |
-| GET | `/categories/{id}` | Get category details. |
-| POST | `/categories` | Create a category. |
-| PUT | `/categories/{id}` | Update a category. |
-| DELETE | `/categories/{id}` | Delete a category. |
+| POST | `/api/v1/auth/register` | Register a new user |
+| POST | `/api/v1/auth/login` | Authenticate a user |
+| POST | `/api/v1/auth/refresh` | Refresh authentication tokens |
+| POST | `/api/v1/auth/logout` | Logout |
+| GET | `/api/v1/auth/me` | Get current authenticated user |
 
 ### Campaigns
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/campaigns` | Get campaigns. |
-| GET | `/campaigns/mine` | Get campaigns owned by the current user. |
-| GET | `/campaigns/success-stories` | Get successful campaigns. |
-| GET | `/campaigns/{id}` | Get campaign details. |
-| POST | `/campaigns` | Create a campaign. |
-| PUT | `/campaigns/{id}` | Update a campaign. |
-| DELETE | `/campaigns/{id}` | Delete a campaign. |
+Campaign endpoints support campaign creation, retrieval, updating, and management according to the caller's authorization.
+
+### Categories
+
+Category endpoints support creating, retrieving, updating, and managing campaign categories according to the caller's permissions.
 
 ### Donations
 
-Donation operations support:
+Donation endpoints support donation-related operations and apply the relevant business rules and authorization requirements.
 
-- Creating donations.
-- Updating campaign raised amounts.
-- Handling concurrent donation requests.
-- Generating unique receipt numbers.
-- Maintaining donation and campaign consistency.
-- Generating donation receipts.
-
-Refer to Scalar API documentation for the exact donation routes and request contracts.
-
----
-
-## Development Practices
-
-### Clean Architecture
-
-Separates the application into independent layers with clear responsibilities and dependency rules.
-
-### Vertical Slices
-
-Organizes application features around their functionality rather than grouping all code by technical type.
-
-### CQRS
-
-Separates operations that modify application state from operations that retrieve information.
-
-- Commands represent operations that change application state.
-- Queries represent operations that retrieve information without modifying application state.
-
-MediatR dispatches commands and queries to their corresponding handlers.
-
-### Repository Pattern & Unit of Work
-
-Manages persistence operations through repository abstractions and a Unit of Work.
-
-This provides a consistent approach to data access and transaction management.
-
-### Rich Domain Model
-
-Keeps business rules and domain behavior inside domain entities rather than placing all business logic in application handlers.
-
-### Value Objects
-
-Uses value objects such as Money to represent domain concepts and encapsulate their validation and behavior.
-
-### Result Pattern
-
-Handles expected business failures explicitly without relying on exceptions for normal application flow.
-
-### ProblemDetails
-
-Provides standardized HTTP error responses using the RFC 9457 Problem Details specification.
-
-### Dependency Injection
-
-Manages application dependencies through constructor injection and the built-in ASP.NET Core dependency injection container.
-
-### TimeProvider
-
-Abstracts access to the current system time, making time-dependent business logic easier to test.
-
-### Optimistic Concurrency
-
-Uses SQL Server RowVersion to detect conflicting updates and prevent accidental overwriting of concurrent changes.
-
-### Soft Delete
-
-Supports logical deletion where required, preserving records in the database instead of physically removing them.
+For the complete list of available routes and request schemas, refer to the API documentation exposed through Scalar.
 
 ---
 
 ## Caching Strategy
 
-DonationHub uses a cache-aside strategy to improve the performance of frequently accessed read operations.
+DonationHub uses a **Cache-Aside** caching strategy to reduce unnecessary database queries and improve read performance.
 
-The caching implementation uses:
+### Caching Technologies
 
-- **IMemoryCache:** In-process caching.
-- **IDistributedCache:** Shared caching abstraction for distributed environments.
+| Technology | Responsibility |
+|---|---|
+| IMemoryCache | In-memory caching |
+| IDistributedCache | Distributed caching |
 
 ### Cache-Aside Pattern
 
-The cache-aside workflow works as follows:
+The application follows this general flow:
 
 1. Check whether the requested data exists in the cache.
-2. If it exists, return the cached value.
-3. Otherwise, retrieve the data from the database.
-4. Store the retrieved result in the cache.
-5. Return the result to the client.
+2. If it exists, return the cached data.
+3. If it does not exist, retrieve the data from the database.
+4. Store the retrieved data in the cache.
+5. Return the result.
 
-### Why Use IDistributedCache?
+### Cache Key Design
 
-IMemoryCache stores cached data inside the memory of a single application instance.
+Cache keys include relevant request parameters, such as:
 
-When multiple application instances are running, each instance maintains its own memory cache.
-
-IDistributedCache provides a shared caching abstraction, allowing multiple application instances to access the same cached entries.
-
-This makes distributed caching more appropriate for applications running across multiple instances.
-
-### Why Include Language in Cache Keys?
-
-DonationHub supports both English and Arabic localization.
-
-The same campaign or category can return different data depending on the requested language.
-
-For example:
-
-- English campaign response.
-- Arabic campaign response.
-
-If language is not included in the cache key, an English response could be returned to a user requesting Arabic.
-
-Therefore, the requested language is included in the cache key.
-
-Cache keys also account for relevant query parameters such as:
-
-- Pagination.
+- Language.
 - Search terms.
-- Filters.
-- Sorting options.
-- Requested language.
+- Pagination information.
+- Filtering and sorting parameters.
 
-This prevents different requests from accidentally sharing incompatible cached responses.
+Including the language in the cache key is important because the same resource can have different representations in Arabic and English.
+
+Without language-specific cache keys, a response cached in one language could incorrectly be returned to a user requesting another language.
 
 ### Cache Invalidation
 
-Cached data must be invalidated when the underlying database data changes.
+Cached data must be invalidated when the underlying data changes.
 
-DonationHub invalidates related cache entries after successful write operations, including:
+Relevant write operations include:
 
-- Campaign creation.
-- Campaign updates.
-- Campaign deletion.
-- Category changes.
-- Successful donation operations that affect campaign totals.
+- Campaign creation and updates.
+- Category creation and updates.
+- Successful donation operations.
 
-For example, when a donation succeeds, cached campaign lists may contain an outdated RaisedAmount.
+Invalidation is important because cached list pages may contain outdated information even when the individual updated entity is refreshed.
 
-Invalidating the related entries ensures that subsequent requests retrieve updated information.
-
-**Important:** Cache invalidation should happen after the database operation succeeds, not before it.
-
-This prevents unsuccessful operations from unnecessarily invalidating valid cached data.
+For distributed caching, invalidation must account for the shared cache rather than relying only on the current application's local memory.
 
 ---
 
@@ -565,104 +429,71 @@ This prevents unsuccessful operations from unnecessarily invalidating valid cach
 
 DonationHub supports:
 
-- English (`en`).
-- Arabic (`ar`).
+- English (`en`)
+- Arabic (`ar`)
 
-Localization is implemented using ASP.NET Core localization services, `IStringLocalizer`, and `.resx` resource files.
+### Implementation
+
+Localization is implemented using:
+
+- `IStringLocalizer`
+- Resource files (`.resx`)
+- ASP.NET Core localization middleware
+- `Accept-Language` request header
 
 ### Language Selection
 
-The application uses the `Accept-Language` HTTP header to determine the requested language.
+The application uses the request's language information to determine the response language.
+
+Examples:
+
+```http
+Accept-Language: en
+```
+
+```http
+Accept-Language: ar
+```
 
 English is the default language when no supported language is specified.
 
-### Localized Content
+### Localized Data
 
-Localization supports:
+Campaign and category data support Arabic and English values through separate localized fields.
 
-- Application messages.
-- Validation messages.
-- Business error messages.
-- Campaign content.
-- Category content.
-
-Campaign and category data support language-specific fields through their corresponding Arabic and English columns.
-
-This allows the API to return localized content without duplicating business logic.
+This allows the application to return content in the requested language without relying exclusively on translating static resource strings.
 
 ---
 
 ## Rate Limiting
 
-DonationHub uses ASP.NET Core Rate Limiting middleware to control request frequency and reduce abuse.
+Rate limiting protects the API from excessive requests and helps prevent abuse.
 
-### Rate Limiting Policies
+DonationHub applies different policies depending on the operation.
 
-| Policy | Limit | Partitioning |
+| Policy | Limit | Partition |
 |---|---|---|
-| Global | 100 requests/minute | IP address |
-| Authentication | 10 requests/minute | IP address |
-| Donations | 20 requests/minute | Authenticated user |
+| Global | 100 requests/minute | Client IP |
+| Authentication | 10 requests/minute | Client IP |
+| Donations | 20 requests/minute | Authenticated User |
 
-Webhook endpoints are excluded from normal rate limiting policies where required.
+### Why Different Partitions?
 
-### Why Different Partitioning Strategies?
+Authentication endpoints are limited by IP because unauthenticated users do not have a reliable authenticated identity.
 
-**Authentication: Per IP Address**
+Donation operations are limited by user because the system needs to control how frequently each authenticated account can perform donation operations.
 
-Authentication endpoints such as login and registration are vulnerable to automated abuse and repeated credential attempts.
+This prevents one user from consuming the donation endpoint's available request capacity without unnecessarily grouping unrelated authenticated users together.
 
-Partitioning by IP address helps limit excessive requests originating from the same network address.
-
-It also works for unauthenticated users because an identity is not required to determine the partition.
-
-**Donations: Per User**
-
-Donation operations are associated with authenticated users.
-
-Partitioning by user ID allows the application to control how frequently an individual account can submit donation requests.
-
-This is more appropriate than relying exclusively on IP addresses because multiple users may share the same public IP address.
-
-It also helps prevent a single authenticated account from generating excessive donation requests across different network addresses.
-
-### Why Use Both?
-
-- IP-based limits help control unauthenticated traffic and network-level abuse.
-- User-based limits help control excessive activity associated with individual accounts.
-
-Rate limiting is an additional protective layer, not a replacement for authentication, authorization, or business validation.
+Webhook endpoints are excluded from the configured rate-limiting policies where required.
 
 ---
 
 ## Concurrency and Data Consistency
 
-Concurrency control is important in donation systems because multiple users may interact with the same campaign simultaneously.
+One of the important challenges in donation systems is handling concurrent donations safely.
 
-DonationHub uses SQL Server RowVersion to detect conflicting modifications.
-
-### How RowVersion Works
-
-When an entity is retrieved, EF Core tracks its original RowVersion.
-
-During an update, EF Core includes that value in the SQL update condition.
-
-Conceptually:
-
-```sql
-UPDATE Campaigns
-SET RaisedAmount = @newAmount
-WHERE Id = @id
-AND RowVersion = @originalRowVersion;
-```
-
-If another request modifies the same record first, SQL Server generates a new RowVersion.
-
-The original update no longer matches the database row, and EF Core reports a DbUpdateConcurrencyException.
-
-The application can then handle the conflict instead of silently overwriting another request's changes.
-
-### Handling Concurrent Donations
+### The RaisedAmount Problem
 
 Consider a campaign with:
 
@@ -670,532 +501,308 @@ Consider a campaign with:
 RaisedAmount = 100
 ```
 
-Two donors submit donations simultaneously:
+Two donations are submitted concurrently:
 
 ```text
-Donor A = 50
-Donor B = 30
+Donation A = 50
+Donation B = 30
 ```
 
-Both requests might initially read the same campaign amount.
+Both operations may read the original value before either update is saved.
 
-Without concurrency protection:
+If both updates calculate the new amount independently, one update could overwrite the other.
 
-```text
-Request A: 100 + 50 = 150
-Request B: 100 + 30 = 130
-```
-
-The final value could become 130, losing the first donation's update.
-
-The correct result should be:
+The expected result is:
 
 ```text
 100 + 50 + 30 = 180
 ```
 
-DonationHub uses RowVersion-based optimistic concurrency with retry handling.
+The system must ensure that both successful donations are counted.
 
-The workflow is:
+### RowVersion and Optimistic Concurrency
 
-1. Retrieve the campaign and its current RowVersion.
-2. Calculate the new RaisedAmount.
-3. Attempt to persist the donation and campaign update.
-4. If a concurrency conflict occurs, reload the latest campaign values.
-5. Recalculate the new RaisedAmount using the latest database value.
-6. Retry the operation within a bounded retry policy.
-7. Return a concurrency failure if the operation cannot succeed after the allowed attempts.
+SQL Server RowVersion is used as a concurrency token.
 
-The retry must preserve the identity of the original donation and receipt number.
+EF Core includes the original RowVersion value in the update condition.
 
-It must not create another donation or add the same donation amount more than once.
+If another operation updates the campaign first, the previous RowVersion becomes outdated and the second update detects a concurrency conflict.
 
-### RowVersion + Retry vs ExecuteUpdateAsync
+### Retry Handling
 
-An alternative is to use EF Core ExecuteUpdateAsync for atomic database-side increments.
+When a concurrency conflict occurs:
 
-Example:
+1. Detect the concurrency exception.
+2. Reload the latest campaign values.
+3. Recalculate the raised amount.
+4. Retry the update using the latest RowVersion.
+5. Persist the successful operation.
 
-```csharp
-await context.Campaigns
-    .Where(c => c.Id == campaignId)
-    .ExecuteUpdateAsync(setters =>
-        setters.SetProperty(
-            c => c.RaisedAmount,
-            c => c.RaisedAmount + donationAmount));
-```
+This prevents a successful donation from being lost because of a concurrent update.
+
+### Why RowVersion Instead of ExecuteUpdateAsync?
+
+`ExecuteUpdateAsync` can perform efficient direct database updates, but it bypasses the normal EF Core change-tracking workflow.
+
+RowVersion-based optimistic concurrency is useful when the operation needs to preserve the application's domain behavior and explicitly handle conflicting updates.
+
+The choice depends on the operation's requirements:
 
 | Approach | Advantages | Trade-offs |
 |---|---|---|
-| RowVersion + Retry | Preserves optimistic concurrency and entity-based domain behavior. | Requires conflict handling, reloading, and retry logic. |
-| ExecuteUpdateAsync | Performs atomic database-side updates with fewer round trips. | Bypasses normal change tracking and entity behavior. |
+| RowVersion | Detects conflicting updates and supports retry logic | Requires handling concurrency exceptions |
+| ExecuteUpdateAsync | Efficient direct database updates | Bypasses change tracking and requires explicit concurrency handling when needed |
 
-DonationHub uses RowVersion with retry handling because the campaign update is part of a domain operation involving business rules and related persistence changes.
-
-ExecuteUpdateAsync can be a better choice for simple atomic database updates where bypassing entity tracking and domain methods is acceptable.
-
-Neither approach is universally better; the decision depends on consistency requirements and business logic.
+For donation operations, correctness is more important than simply reducing the number of database operations.
 
 ---
 
 ## Donation and Receipt Management
 
-### Donation Processing
+Donation operations must preserve data consistency and enforce the relevant business rules.
 
-The donation workflow coordinates the creation of a donation and the update of its associated campaign.
+### Data Consistency
 
-The operation must preserve the relationship between:
+When a donation succeeds, the donation record and the campaign's raised amount must remain consistent.
 
-- The donation record.
-- The campaign receiving the donation.
-- The campaign's RaisedAmount.
-- The generated receipt number.
+Related changes should be persisted together.
 
-A successful donation must be reflected accurately in the campaign total.
+### SaveChangesAsync vs Explicit Transactions
 
-### Transaction Management
+EF Core automatically wraps a single `SaveChangesAsync` call in a transaction when the database provider supports transactions.
 
-EF Core automatically uses a database transaction for a single SaveChangesAsync operation when the database provider supports transactions.
+This means that multiple database changes included in the same `SaveChangesAsync` operation are committed together or rolled back together if the operation fails.
 
-This means multiple changes tracked by the same DbContext can be persisted atomically.
+An explicit transaction is useful when a business operation requires multiple separate database save operations or needs transaction control across multiple operations.
 
-For example, a donation operation may require:
+Using an explicit transaction unnecessarily can add complexity without providing additional consistency when one `SaveChangesAsync` call is sufficient.
 
-1. Inserting a Donation record.
-2. Updating the Campaign RaisedAmount.
+### Receipt Number Uniqueness
 
-When both changes are persisted through one SaveChangesAsync operation, EF Core ensures that they succeed or fail together.
+Receipt numbers must uniquely identify donation receipts.
 
-### When Is an Explicit Transaction Needed?
+Application-level checks alone are not sufficient because two concurrent operations could attempt to generate the same value.
 
-An explicit transaction is appropriate when multiple database operations must form one atomic unit and cannot be handled by a single SaveChangesAsync call.
+A database-level uniqueness constraint provides the final guarantee that duplicate receipt numbers cannot be persisted.
 
-Examples include:
-
-- Multiple SaveChangesAsync operations that must succeed or fail together.
-- Several database operations that must maintain a shared consistency boundary.
-- Workflows requiring explicit transaction isolation or transaction boundaries.
-
-For ordinary changes tracked within one DbContext and persisted through one SaveChangesAsync, the implicit transaction is generally sufficient.
-
-### Receipt Number Generation
-
-DonationHub uses a SQL Server Sequence to generate receipt numbers.
-
-A receipt number may follow a format similar to:
-
-```text
-DN-2026-000042
-```
-
-The generated number consists of:
-
-- A receipt prefix.
-- The relevant year.
-- A sequential numeric identifier.
-
-### Why Use SQL Server Sequence?
-
-Generating receipt numbers in application memory using the current maximum database value is unsafe under concurrent requests.
-
-Two requests could read the same maximum number and generate the same next value.
-
-A SQL Server Sequence generates identifiers at the database level and supports concurrent requests without relying on application-side synchronization.
-
-### How Is Uniqueness Guaranteed?
-
-DonationHub uses two complementary mechanisms:
-
-1. SQL Server Sequence generates sequential values.
-2. A unique database index on ReceiptNumber prevents duplicate receipt numbers from being persisted.
-
-The database constraint is the final guarantee of uniqueness.
-
-Application-level checks alone are insufficient because two requests can pass the same check before either request saves its record.
-
-SQL Server Sequences may produce gaps when transactions fail or allocated values are not committed. This is expected and does not affect uniqueness.
-
-### PDF Receipt Generation
-
-QuestPDF can be used to generate dynamic PDF receipts from persisted donation information.
-
-A generated receipt can contain:
-
-- Receipt number.
-- Donor information.
-- Campaign information.
-- Donation amount.
-- Donation date.
-- Receipt details.
-
-Receipt data should be obtained from the persisted donation record rather than trusting values supplied by the client.
-
-PDF generation is a document-generation concern and should remain separate from the core domain rules responsible for donation validity and receipt identity.
-
----
-
-## Unit Testing
-
-The project includes a dedicated unit testing project:
-
-```text
-DonationHub.UnitTests
-```
-
-Tests follow the Arrange – Act – Assert (AAA) pattern.
-
-### Testing Libraries
-
-- **xUnit:** Test execution and organization.
-- **Moq:** Mocking dependencies.
-- **FluentAssertions:** Readable and expressive assertions.
-
-### Testing Scope
-
-The tests cover important domain and application behaviors, including:
-
-- Domain entity creation and update rules.
-- Value object validation.
-- Campaign business rules.
-- Category business rules.
-- FluentValidation validators.
-- Application handlers.
-- MediatR pipeline behaviors.
-- Authentication-related application logic.
-
-### Run Tests
-
-From the solution directory:
-
-```bash
-dotnet test
-```
-
-This builds the test projects and executes the available automated tests.
+If a uniqueness conflict occurs, the operation must handle it appropriately rather than assuming the generated value is always unique.
 
 ---
 
 ## Error Handling
 
-DonationHub uses a unified error-handling strategy combining the Result Pattern, centralized exception handling, and RFC 9457 ProblemDetails.
+DonationHub uses the **Result Pattern** and **Problem Details** to provide consistent error handling.
 
-### Expected Failures
+### Result Pattern
 
-Expected application and business failures are represented using Result and Result<T>.
+Application operations return explicit success or failure results rather than relying on exceptions for normal business failures.
 
-Examples include:
+This makes application behavior easier to understand and test.
 
-```text
-Campaign.NotFound
-Category.NotFound
-Campaign.GoalBelowRaised
-Campaign.ConcurrencyConflict
-Validation.Failed
+### Problem Details
+
+The API maps application errors to appropriate HTTP responses.
+
+Common response statuses include:
+
+| Status Code | Meaning |
+|---|---|
+| 400 | Bad Request |
+| 401 | Unauthorized |
+| 403 | Forbidden |
+| 404 | Not Found |
+| 409 | Conflict |
+| 422 | Unprocessable Entity |
+| 429 | Too Many Requests |
+
+This provides clients with consistent error responses.
+
+---
+
+## Testing
+
+The project uses:
+
+- **xUnit** for unit testing.
+- **Moq** for mocking dependencies.
+- **FluentAssertions** for readable assertions.
+
+Tests help verify application behavior independently from infrastructure implementation details.
+
+Important areas for testing include:
+
+- Command and query handlers.
+- Domain business rules.
+- Request validation.
+- Authorization and ownership rules.
+- Error handling.
+- Concurrency-related behavior.
+
+Run the tests using:
+
+```bash
+dotnet test
 ```
-
-These failures are mapped to appropriate HTTP status codes based on their ErrorType.
-
-### ValidationBehavior
-
-FluentValidation is integrated with MediatR through a custom ValidationBehavior.
-
-The behavior:
-
-1. Runs registered validators before the request handler.
-2. Collects validation failures.
-3. Stops execution if validation fails.
-4. Returns a validation failure containing field-level errors.
-5. Allows the handler to execute only when validation succeeds.
-
-### Global Exception Handling
-
-The application uses IExceptionHandler to handle unexpected exceptions.
-
-Unexpected exceptions are logged internally and returned to clients as generic HTTP 500 ProblemDetails responses without exposing internal exception messages or stack traces.
-
-### Standardized Error Responses
-
-Error responses include:
-
-- HTTP status.
-- Error code.
-- Trace identifier.
-- Field-level errors when applicable.
-
-This provides consistent error handling across the API.
 
 ---
 
 ## Design Decisions and Trade-offs
 
-This section explains the reasoning behind important architectural and implementation decisions made in DonationHub.
+This section summarizes important architectural and implementation decisions.
 
-### 1. Why Do Read Operations Use AsNoTracking()?
+### 1. Why Clean Architecture?
 
-DonationHub uses Entity Framework Core queries with AsNoTracking() for read-only operations.
+Clean Architecture separates business rules from frameworks, databases, and presentation concerns.
 
-This decision was made because:
+This makes the application easier to maintain, test, and extend.
 
-- Read operations do not need to modify retrieved entities.
-- AsNoTracking() prevents EF Core from tracking entities that will not be updated.
-- It reduces change-tracking overhead and can improve query performance.
-- It makes the intention of read-only operations explicit.
-- It avoids unnecessary tracking when retrieving data for DTO projections.
+The main trade-off is additional project structure and abstractions compared with a simpler layered application.
 
-Write operations use the Repository and Unit of Work abstractions to manage entity modifications and persistence.
+### 2. Why CQRS?
 
-### 2. Why Use Result Pattern Instead of Exceptions?
+CQRS separates read operations from write operations.
 
-The Result Pattern is used to handle expected business and validation failures.
+This makes commands and queries easier to organize and allows each operation to have its own validation and execution logic.
 
-This decision was made because:
+The trade-off is additional handlers and request classes.
 
-- Business failures are expected outcomes of application operations, not exceptional situations.
-- Result and Result<T> explicitly represent success or failure.
-- Centralized error codes make error handling consistent.
-- Errors can be mapped to appropriate HTTP status codes.
-- Exceptions remain reserved for unexpected failures.
+### 3. Why MediatR?
 
-For example, a campaign that does not exist should return a Campaign.NotFound failure rather than throwing an exception.
+MediatR provides a clean way to dispatch commands and queries without directly coupling controllers to their handlers.
 
-### 3. Why Use Clean Architecture?
+It also supports pipeline behaviors for cross-cutting concerns.
 
-Clean Architecture separates the application into independent layers with clear responsibilities.
+### 4. Why Repository and Unit of Work?
 
-This provides:
+These abstractions separate application logic from persistence implementation.
 
-- Separation of concerns.
-- Better maintainability and testability.
-- Reduced coupling between business logic and infrastructure.
-- The ability to change infrastructure implementations without changing domain rules.
+Repositories handle data access, while Unit of Work coordinates persistence operations.
 
-### 4. Why Use TimeProvider?
+The trade-off is additional abstraction that should be justified by the application's persistence requirements.
 
-TimeProvider is used instead of directly depending on the system clock.
+### 5. Why Result Pattern?
 
-This makes time-dependent business rules easier to test because tests can provide a controlled time rather than relying on the actual current date.
+The Result Pattern makes expected business failures explicit.
 
-It also makes tests deterministic by allowing time to be fixed or advanced when testing expiration dates and other time-dependent behavior.
+Instead of using exceptions for normal validation or business-rule failures, operations return structured results that can be mapped to HTTP responses.
 
-### 5. Why Use Value Objects?
+### 6. Why TimeProvider?
 
-Value Objects represent domain concepts such as Money.
+Using `TimeProvider` avoids directly depending on system time.
 
-They encapsulate validation and business rules, prevent invalid values from entering the domain, and compare values based on their contents rather than object identity.
+It makes time-dependent logic easier to test because tests can control the current time.
 
-For example, the Money value object ensures that monetary values follow the defined domain constraints.
+### 7. Why Value Objects?
 
-### 6. Why Separate Commands and Queries?
+Value Objects represent concepts defined by their values rather than their identity.
 
-DonationHub follows CQRS to separate operations that change application state from operations that retrieve information.
+They help encapsulate validation and domain-specific behavior.
 
-A Command represents an intention to perform an action, such as creating or updating a campaign.
+### 8. Why RowVersion and Retry?
 
-A Query retrieves information without modifying application state.
+Concurrent donation operations may update the same campaign.
 
-This separation makes responsibilities clearer, simplifies testing, and helps organize application features.
+RowVersion detects stale updates, while retry handling allows an operation to recalculate its changes using the latest database state.
 
-### 7. How Does MediatR Pipeline Work?
+This prevents lost updates to `RaisedAmount`.
 
-MediatR provides a request-response mechanism that dispatches commands and queries to their respective handlers.
+### 9. Why Not Use ExecuteUpdateAsync for Everything?
 
-Pipeline Behaviors allow cross-cutting concerns to run before and after handlers without duplicating logic.
+`ExecuteUpdateAsync` is useful for efficient direct database updates, but it bypasses EF Core change tracking.
 
-For example, the ValidationBehavior runs registered FluentValidation validators before the handler.
+When an operation requires domain behavior and explicit optimistic concurrency handling, RowVersion-based updates can provide a clearer approach.
 
-When validation fails, the behavior returns a failure result immediately, preventing the handler from executing.
+### 10. Why Use a Single SaveChangesAsync?
 
-When multiple behaviors are registered, their execution order depends on their registration order and nesting.
+When all related changes can be tracked and persisted in one `SaveChangesAsync` call, EF Core provides transactional behavior for that call.
 
-### 8. Why Use Optimistic Concurrency with RowVersion?
+An explicit transaction is more appropriate when the operation requires multiple separate saves or additional transaction control.
 
-DonationHub uses SQL Server RowVersion to detect concurrent modifications.
+### 11. Why Enforce ReceiptNumber Uniqueness in the Database?
 
-When an entity is retrieved, its current RowVersion is used as the original concurrency value.
+Application-level validation cannot guarantee uniqueness under concurrent requests.
 
-During an update, EF Core includes that value in the update condition.
-
-If another request modifies the same record first, the RowVersion changes, and the original update affects no matching row.
-
-EF Core then reports a concurrency conflict, allowing the application to handle it instead of silently overwriting another user's changes.
-
-Optimistic concurrency is suitable when conflicting updates are relatively uncommon.
-
-### 9. Why Use RowVersion with Retry Instead of ExecuteUpdateAsync?
-
-ExecuteUpdateAsync is useful for simple atomic database-side updates.
-
-However, it bypasses normal EF Core change tracking and does not automatically execute domain entity methods.
-
-RowVersion with retry fits workflows where domain invariants and multiple related changes must be preserved.
-
-The trade-off is additional retry and concurrency-conflict handling.
-
-The appropriate approach depends on whether the operation is a simple database increment or a larger domain operation.
-
-### 10. When Is One SaveChangesAsync Enough?
-
-EF Core automatically wraps a single SaveChangesAsync operation in a transaction when supported by the database provider.
-
-This ensures that all tracked changes in that save operation succeed or fail together.
-
-Using an explicit transaction for a single SaveChangesAsync operation generally adds unnecessary complexity.
-
-Explicit transactions are more appropriate when several separate database operations must share one atomic boundary.
-
-### 11. Why Use SQL Server Sequence for Receipt Numbers?
-
-Application-side generation based on the maximum existing receipt number is vulnerable to race conditions.
-
-Two concurrent requests could calculate the same next value.
-
-A SQL Server Sequence provides database-level sequential number generation.
-
-A unique index on ReceiptNumber provides an additional database constraint to guarantee that duplicate receipt numbers cannot be persisted.
+A database uniqueness constraint ensures that duplicate receipt numbers cannot be stored, even when multiple operations execute simultaneously.
 
 ### 12. Why Return 404 Instead of 403 for Another User's Resource?
 
-Returning 404 can prevent unauthorized users from discovering whether another user's resource exists.
+Returning 404 can prevent revealing the existence of resources that the current user is not allowed to access.
 
-For ownership-restricted resources, this avoids exposing unnecessary information about another user's data.
-
-A 403 response is appropriate when the application intentionally reveals that the resource exists but denies access.
+This is particularly useful for user-owned resources.
 
 ### 13. Why Is Role Authorization Not Enough?
 
-A role identifies the general permissions assigned to a user.
+A role determines what category of operations a user can perform.
 
-It does not establish ownership of an individual resource.
+It does not necessarily determine which specific resource the user can modify.
 
-For example, two users can both have the CampaignManager role while owning different campaigns.
-
-Therefore, updating a campaign requires checking both the user's role and ownership of the requested campaign.
-
-This prevents one campaign manager from modifying another manager's campaign.
+Ownership checks are therefore required in addition to role-based authorization.
 
 ### 14. Why Include Language in Cache Keys?
 
-The same resource can return different representations depending on the requested language.
+The same resource may have different localized representations.
 
-If language is omitted from the cache key, one user's localized response may be returned to another user requesting a different language.
+Including the language in the cache key prevents returning cached content in the wrong language.
 
-Including language ensures that cached responses remain consistent with the requested localization.
+### 15. Why Invalidate Cached Lists?
 
-### 15. Why Invalidate Cached Lists After Write Operations?
+Updating an entity can affect multiple cached lists and filtered results.
 
-Cached campaign lists may contain outdated information after a campaign update or successful donation.
+Invalidating relevant cached data prevents stale information from being returned after successful write operations.
 
-DonationHub invalidates related cache entries after successful operations that change the underlying data.
+### 16. Why Use IDistributedCache?
 
-This prevents users from continuing to receive stale campaign information.
+In-memory caching is local to one application instance.
 
-With IDistributedCache, invalidation must be handled explicitly because distributed cached entries are not automatically synchronized with database changes.
+Distributed caching allows multiple instances to share cached data, which is important when an application is deployed across multiple servers.
 
-### 16. Why Use Different Rate Limiting Partition Keys?
+### 17. Why Rate Limit Donations by User?
 
-Different operations have different abuse scenarios.
+Donation requests are associated with authenticated users.
 
-Authentication endpoints use IP-based partitioning because they must protect unauthenticated requests.
+Partitioning by user helps prevent one account from consuming the donation request allowance of other users.
 
-Donation endpoints use user-based partitioning because donations are associated with authenticated accounts.
+### 18. Why Rate Limit Authentication by IP?
 
-This allows the system to limit excessive activity from individual accounts without treating multiple users sharing one IP address as the same donor.
+Authentication requests can occur before a user is authenticated.
 
-### 17. Why Is CORS Not a Replacement for API Security?
+The client IP provides a partition key that can be used to limit repeated login and registration attempts.
 
-CORS controls whether browser-based JavaScript from a particular origin is allowed to access a server's responses.
+### 19. Why Is CORS Not a Security Boundary?
 
-It is a browser security mechanism, not an authentication or authorization mechanism.
+CORS is a browser-enforced mechanism that controls whether browser-based JavaScript can access responses from another origin.
 
-Non-browser clients such as curl, Postman, and other backend services are not restricted by browser CORS enforcement.
+It does not prevent direct HTTP requests from tools, scripts, or other servers.
 
-Therefore, allowing or denying an origin does not establish whether a request is authenticated or authorized.
-
-DonationHub uses JWT authentication, role authorization, and resource ownership checks to protect API resources.
-
-CORS is configured separately to control which browser origins are permitted to access the API.
-
-The application avoids combining unrestricted origins with credentialed requests.
-
-### 18. Why Use Dependency Injection?
-
-Dependency Injection reduces direct coupling between classes.
-
-Application components depend on abstractions rather than concrete infrastructure implementations.
-
-This improves testability, supports independent implementations, and makes application dependencies explicit.
-
-### 19. Why Use FluentValidation?
-
-FluentValidation keeps request validation separate from business logic.
-
-It allows validation rules to be organized into dedicated validators and executed through the MediatR pipeline.
-
-This avoids duplicating validation logic across handlers and makes invalid requests fail before executing the use case.
-
-### 20. Why Use Centralized Exception Handling?
-
-Centralized exception handling provides consistent responses for unexpected failures.
-
-Instead of handling every unexpected exception independently in each controller, IExceptionHandler processes them centrally.
-
-This reduces duplicated error-handling code and prevents internal implementation details from leaking into API responses.
-
-### 21. Why Use Soft Delete?
-
-Soft Delete preserves historical records instead of permanently removing them.
-
-This is particularly useful in donation management systems, where campaign and donation history may be important for auditing and reporting.
-
-Global query filters help ensure that logically deleted records are excluded from normal queries.
-
-### 22. Why Pin Dependency Versions?
-
-Explicit dependency versions help maintain a predictable development and testing environment.
-
-DonationHub pins MediatR to 12.5.0 and FluentAssertions to 7.0.0 to avoid unexpected changes caused by automatic dependency upgrades.
-
-This also helps maintain compatibility with the APIs and behavior expected by the implementation.
-
-### 23. What Happens When a Request Is Cancelled?
-
-ASP.NET Core provides CancellationToken to represent a request to cancel an operation.
-
-Passing this token to asynchronous operations allows them to observe cancellation and stop unnecessary work.
-
-For example:
-
-```csharp
-await repository.GetByIdAsync(
-    request.Id,
-    cancellationToken);
-```
-
-Without passing the token, the underlying operation may continue even after the client disconnects or the request is cancelled.
-
-Passing the token helps conserve resources and improves application responsiveness.
+Therefore, CORS does not replace authentication, authorization, input validation, or rate limiting.
 
 ---
 
 ## Security Considerations
 
-DonationHub uses several mechanisms to protect application resources:
+The application applies several security practices:
 
-- ASP.NET Core Identity for user management.
-- JWT authentication for secured API access.
+- JWT authentication.
+- Refresh token management.
 - Role-based authorization.
 - Resource ownership checks.
-- Rate limiting for excessive requests.
-- CORS configuration for browser-origin access control.
-- Secure configuration through User Secrets and environment variables.
-- Protected administrator credentials.
-- Centralized error handling that avoids exposing internal implementation details.
-- Database constraints to protect data integrity.
+- Strongly typed configuration options.
+- Secret management through environment variables or User Secrets.
+- Request validation using FluentValidation.
+- Rate limiting.
+- Restricted CORS configuration.
+- Database-level constraints for data integrity.
 
-Sensitive configuration values must never be committed to source control.
+### CORS Configuration
+
+CORS is configured through named policies and explicit allowed origins.
+
+The application avoids unrestricted wildcard origins, especially when credentials are involved.
+
+CORS should be treated as a browser access-control mechanism, not as a replacement for server-side security.
 
 ---
 
 ## License
 
-This project was developed as part of the **Tawjeh .NET Level 2 Training Program**.
+This project is developed as part of the Tawjeh .NET Level 2 learning program.
