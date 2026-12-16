@@ -1,10 +1,11 @@
 ﻿
-using DonationHub.Application.Categories.Categories;
-using DonationHub.Application.Categories.Commands.CreateAsync;
-using DonationHub.Application.Categories.Commands.DeleteAsync;
-using DonationHub.Application.Categories.Commands.UpdateAsync;
-using DonationHub.Application.Categories.Query.GetAllAsync;
-using DonationHub.Application.Categories.Query.GetByIdAsync;
+using Asp.Versioning;
+using DonationHub.Application.Features.Categories.Commands.CreateAsync;
+using DonationHub.Application.Features.Categories.Commands.DeleteAsync;
+using DonationHub.Application.Features.Categories.Commands.UpdateAsync;
+using DonationHub.Application.Features.Categories.DTOs;
+using DonationHub.Application.Features.Categories.Query.GetAllAsync;
+using DonationHub.Application.Features.Categories.Query.GetByIdAsync;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/categories")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/categories")]
 public class CategoryController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -25,8 +27,7 @@ public class CategoryController : ControllerBase
     // GET: api/v1/categories
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> GetAll(
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(
             new GetAllAsyncQuery(),
@@ -41,9 +42,7 @@ public class CategoryController : ControllerBase
     // GET: api/v1/categories/{id}
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetById(
-        Guid id,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> GetById(Guid id,CancellationToken cancellationToken)
     {
         var query = new GetByIdAsyncQuery
         {
@@ -61,9 +60,7 @@ public class CategoryController : ControllerBase
     // POST: api/v1/categories
     [HttpPost]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Create(
-        [FromBody] CreateCategoryRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request,CancellationToken cancellationToken)
     {
         var command = new CreateCategoryCommand
         {
@@ -84,10 +81,7 @@ public class CategoryController : ControllerBase
     // PUT: api/v1/categories/{id}
     [HttpPut("{id:guid}")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Update(
-        Guid id,
-        [FromBody] UpdateCategoryRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Update( Guid id,[FromBody] UpdateCategoryRequest request,CancellationToken cancellationToken)
     {
         var command = new UpdateAsyncCommand
         {
@@ -106,15 +100,13 @@ public class CategoryController : ControllerBase
     // DELETE: api/v1/categories/{id}
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Delete(
-        Guid id,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(Guid id,CancellationToken cancellationToken)
     {
         var command = new DeleteAsyncCommand
         {
             Id = id
         };
-
+      
         var result = await _mediator.Send(command, cancellationToken);
 
         if (!result.IsSuccess)
@@ -123,9 +115,7 @@ public class CategoryController : ControllerBase
         return NoContent();
     }
 
-    private IActionResult HandleError(
-        DonationHub.Application.Common.Errors.Error? error,
-        Dictionary<string, string[]>? validationErrors = null)
+    private IActionResult HandleError(Application.Common.Errors.Error? error,Dictionary<string, string[]>? validationErrors = null)
     {
         if (error is null)
             return StatusCode(StatusCodes.Status500InternalServerError);

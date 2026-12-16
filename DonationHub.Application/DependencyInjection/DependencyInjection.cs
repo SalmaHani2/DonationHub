@@ -1,8 +1,8 @@
-﻿
-using DonationHub.Application.Admin.Options;
-using DonationHub.Application.Auth.Options;
-using DonationHub.Application.Common.Behaviors;
-using DonationHub.Application.Donation.Options;
+﻿using DonationHub.Application.Common.Behaviors;
+using DonationHub.Application.Features.Admin.Options;
+using DonationHub.Application.Features.Auth.Options;
+using DonationHub.Application.Features.Caching.Options;
+using DonationHub.Application.Features.Donation.Options;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +37,13 @@ public static class DependencyInjection
             cfg.RegisterServicesFromAssembly(assembly);
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
+
+        services
+                .AddOptions<CacheOptions>()
+                .Bind(configuration.GetSection(CacheOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
 
         services.AddValidatorsFromAssembly(assembly);
 

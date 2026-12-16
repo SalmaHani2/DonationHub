@@ -7,10 +7,7 @@ namespace DonationHub.Api.Extensions;
 
 public static class ProblemDetailsExtensions
 {
-    public static ObjectResult ToProblemDetailsResult(
-        this ControllerBase controller,
-        Error error,
-        Dictionary<string, string[]>? validationErrors = null)
+    public static ObjectResult ToProblemDetailsResult( this ControllerBase controller,Error error, Dictionary<string, string[]>? validationErrors = null)
     {
         var statusCode = error.Type.ToStatusCode();
 

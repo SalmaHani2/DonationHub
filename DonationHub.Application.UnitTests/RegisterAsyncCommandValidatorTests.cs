@@ -1,5 +1,5 @@
-﻿using DonationHub.Application.Auth.Commands.Register;
-using DonationHub.Application.Auth.Auth;
+﻿using DonationHub.Application.Features.Auth.Commands.RegisterAsync;
+using DonationHub.Application.Features.Auth.DTOs;
 using FluentAssertions;
 using Xunit;
 

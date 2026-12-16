@@ -34,14 +34,13 @@ public class Campaign : Entity, ISoftDeletable
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    public Guid CampaignManagerId { get; private set; }
+
     private Campaign()
     {
     }
 
-    public static Result<Campaign> Create(
-        Money goalAmount,
-        DateTime endDate,
-        DateTime currentTime)
+    public static Result<Campaign> Create(Money goalAmount, DateTime endDate, DateTime currentTime, Guid createdByUserId)
     {
 
         //if (goalAmount.Amount <= 0)
@@ -69,10 +68,15 @@ public class Campaign : Entity, ISoftDeletable
 
         var campaign = new Campaign
         {
+            
             GoalAmount = goalAmount,
             RaisedAmount = Money.Create(0m, goalAmount.Currency),
             EndDate = endDate,
-            Status = CampaignStatus.Active
+            Status = CampaignStatus.Active,
+            CreatedByUserId = createdByUserId,
+            CreatedAt = currentTime,
+            UpdatedAt = currentTime,
+            
         };
 
         return Result<Campaign>.Success(campaign);
@@ -80,19 +84,14 @@ public class Campaign : Entity, ISoftDeletable
 
     public Result EnsureCanAcceptDonation(DateTime currentTime)
     {
-        if (Status != CampaignStatus.Active)
+        if (Status != CampaignStatus.Active || EndDate <= currentTime)
+        {
             return Result.Failure(
                 new Error(
                     "Campaign.NotActive",
-                    "Campaign is not active.",
+                    "Campaign is not active or has expired.",
                     ErrorType.Conflict));
-
-        if (EndDate <= currentTime)
-            return Result.Failure(
-                new Error(
-                    "Campaign.Expired",
-                    "Campaign has expired.",
-                    ErrorType.Conflict));
+        }
 
         return Result.Success();
     }
@@ -132,9 +131,7 @@ public class Campaign : Entity, ISoftDeletable
         return Result.Success();
     }
 
-    public Result ChangeEndDate(
-        DateTime endDate,
-        DateTime currentTime)
+    public Result ChangeEndDate(DateTime endDate,DateTime currentTime)
     {
         if (endDate <= currentTime)
             return Result.Failure(
@@ -148,6 +145,7 @@ public class Campaign : Entity, ISoftDeletable
         return Result.Success();
     }
 
+
     public Result AddSucceededDonation(Money amount)
     {
         if (amount is null)
@@ -156,13 +154,6 @@ public class Campaign : Entity, ISoftDeletable
                     "Campaign.DonationAmountRequired",
                     "Donation amount is required.",
                     ErrorType.Validation));
-
-        if (IsFinalState())
-            return Result.Failure(
-                new Error(
-                    "Campaign.FinalState",
-                    "A final campaign state cannot be changed.",
-                    ErrorType.Conflict));
 
         if (amount.Amount <= 0)
             return Result.Failure(
@@ -184,11 +175,15 @@ public class Campaign : Entity, ISoftDeletable
 
         RaisedAmount = newRaisedAmount;
 
-        if (RaisedAmount.Amount >= GoalAmount.Amount)
+        if (Status == CampaignStatus.Active &&
+            RaisedAmount.Amount >= GoalAmount.Amount)
+        {
             Status = CampaignStatus.Completed;
+        }
 
         return Result.Success();
     }
+
 
     public Result Deleted(DateTime deletedAt)
     {
@@ -206,15 +201,7 @@ public class Campaign : Entity, ISoftDeletable
         return Result.Success();
     }
 
-    public Result Update(
-        string titleAr,
-        string titleEn,
-        string descriptionAr,
-        string descriptionEn,
-        Money goalAmount,
-        DateTime endDate,
-        Guid categoryId,
-        DateTime currentTime)
+    public Result Update(string titleAr, string titleEn,string descriptionAr, string descriptionEn,  Money goalAmount,DateTime endDate, Guid categoryId, DateTime currentTime)
     {
         if (Status != CampaignStatus.Active)
             return Result.Failure(

@@ -1,6 +1,6 @@
-﻿
-using DonationHub.Application.Admin.Admin;
-using DonationHub.Application.Admin.Commands.CreateStaff;
+﻿using Asp.Versioning;
+using DonationHub.Application.Features.Admin.Commands;
+using DonationHub.Application.Features.Admin.DTOs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/admin")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/admin")]
 [Authorize(Roles = "Admin,CampaignManager")]
 public class AdminController : ControllerBase
 {
@@ -20,9 +21,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("staff")]
-    public async Task<IActionResult> CreateStaff(
-        [FromBody] CreateStaffRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateStaff([FromBody] CreateStaffRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateStaffAsyncCommand(request);
 
@@ -36,9 +35,7 @@ public class AdminController : ControllerBase
             result.Value);
     }
 
-    private IActionResult HandleError(
-        DonationHub.Application.Common.Errors.Error? error,
-        Dictionary<string, string[]>? validationErrors = null)
+    private IActionResult HandleError(Application.Common.Errors.Error? error,Dictionary<string, string[]>? validationErrors = null)
     {
         if (error is null)
             return StatusCode(StatusCodes.Status500InternalServerError);

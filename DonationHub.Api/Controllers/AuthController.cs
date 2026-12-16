@@ -1,19 +1,23 @@
 ﻿
-using System.Security.Claims;
-using DonationHub.Application.Auth.Auth;
-using DonationHub.Application.Auth.Commands.Login;
-using DonationHub.Application.Auth.Commands.Logout;
-using DonationHub.Application.Auth.Commands.Refresh;
-using DonationHub.Application.Auth.Commands.Register;
-using DonationHub.Application.Auth.Queries.GetCurrentUser;
+using Asp.Versioning;
+using DonationHub.Application.Features.Auth.Commands.LoginAsync;
+using DonationHub.Application.Features.Auth.Commands.LogoutAsync;
+using DonationHub.Application.Features.Auth.Commands.RefreshAsync;
+using DonationHub.Application.Features.Auth.Commands.RegisterAsync;
+using DonationHub.Application.Features.Auth.DTOs;
+using DonationHub.Application.Features.Auth.Query.GetCurrentUserAsync;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/auth")]
+[ApiVersion(1.0)]
+[EnableRateLimiting("auth")]
+[Route("api/v{version:apiVersion}/auth")]
 public class AuthController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -26,9 +30,8 @@ public class AuthController : ControllerBase
     // POST: api/v1/auth/register
     [HttpPost("register")]
     [AllowAnonymous]
-    public async Task<IActionResult> Register(
-        [FromBody] RegisterRequest request,
-        CancellationToken cancellationToken)
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request,CancellationToken cancellationToken)
     {
         var command = new RegisterAsyncCommand
         {
@@ -46,9 +49,7 @@ public class AuthController : ControllerBase
     // POST: api/v1/auth/login
     [HttpPost("login")]
     [AllowAnonymous]
-    public async Task<IActionResult> Login(
-        [FromBody] LoginRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Login([FromBody] LoginRequest request,CancellationToken cancellationToken)
     {
         var command = new LoginAsyncCommand(request);
 
@@ -63,9 +64,7 @@ public class AuthController : ControllerBase
     // POST: api/v1/auth/refresh
     [HttpPost("refresh")]
     [AllowAnonymous]
-    public async Task<IActionResult> Refresh(
-        [FromBody] RefreshRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequest request,CancellationToken cancellationToken)
     {
         var command = new RefreshAsyncCommand(request);
 
@@ -80,9 +79,7 @@ public class AuthController : ControllerBase
     // POST: api/v1/auth/logout
     [HttpPost("logout")]
     [Authorize]
-    public async Task<IActionResult> Logout(
-        [FromBody] RefreshRequest request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest request,CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirstValue(
             ClaimTypes.NameIdentifier);
@@ -107,8 +104,7 @@ public class AuthController : ControllerBase
     // GET: api/v1/auth/me
     [HttpGet("me")]
     [Authorize]
-    public async Task<IActionResult> GetCurrentUser(
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> GetCurrentUser( CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirstValue(
             ClaimTypes.NameIdentifier);
@@ -129,9 +125,7 @@ public class AuthController : ControllerBase
         return Ok(result.Value);
     }
 
-    private IActionResult HandleError(
-        DonationHub.Application.Common.Errors.Error? error,
-        Dictionary<string, string[]>? validationErrors = null)
+    private IActionResult HandleError(Application.Common.Errors.Error? error,Dictionary<string, string[]>? validationErrors = null)
     {
         if (error is null)
             return StatusCode(StatusCodes.Status500InternalServerError);

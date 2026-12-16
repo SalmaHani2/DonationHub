@@ -1,7 +1,9 @@
-﻿using DonationHub.Application.Campaigns.Commands.CreateCampaign;
-using DonationHub.Application.Common;
+﻿using DonationHub.Application.Common;
+using DonationHub.Application.Features.Campaigns.Command.CreateCampaign;
 using DonationHub.Domain.Entities;
 using FluentAssertions;
+using DonationHub.Application.Localization;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
@@ -13,6 +15,7 @@ public class CreateCampaignCommandHandlerTests
     private readonly Mock<IUnitOfWorks> _unitOfWork = new();
     private readonly Mock<IGenericRepository<Category>> _categoryRepository = new();
     private readonly Mock<IGenericRepository<Campaign>> _campaignRepository = new();
+    private readonly Mock<IStringLocalizer<SharedResource>> _localizer = new();
     private static void SetRowVersion(Campaign campaign)
     {
         typeof(Campaign)
@@ -25,6 +28,14 @@ public class CreateCampaignCommandHandlerTests
 
     public CreateCampaignCommandHandlerTests()
     {
+        _localizer
+            .Setup(x => x[It.IsAny<string>()])
+            .Returns((string key) => new LocalizedString(key, key));
+
+        _localizer
+            .Setup(x => x[It.IsAny<string>(), It.IsAny<object[]>()])
+            .Returns((string key, object[] _) => new LocalizedString(key, key));
+
         _unitOfWork
             .Setup(x => x.Repository<Category>())
             .Returns(_categoryRepository.Object);
@@ -46,7 +57,8 @@ public class CreateCampaignCommandHandlerTests
 
         var handler = new CreateCampaignCommandHandler(
             _unitOfWork.Object,
-            _timeProvider);
+            _timeProvider,
+            _localizer.Object);
 
         var command = CreateCommand(categoryId);
 
@@ -83,7 +95,8 @@ public class CreateCampaignCommandHandlerTests
 
         var handler = new CreateCampaignCommandHandler(
             _unitOfWork.Object,
-            _timeProvider);
+            _timeProvider,
+            _localizer.Object);
 
         // Act
         var result = await handler.Handle(
@@ -105,7 +118,7 @@ public class CreateCampaignCommandHandlerTests
     private CreateCampaignCommand CreateCommand(Guid categoryId)
     {
         return new CreateCampaignCommand(
-            new DonationHub.Application.Campaigns.DTOs.CreateCampaignDto
+            new DonationHub.Application.Features.Campaigns.DTOs.CreateCampaignDto
             {
                 TitleAr = "حملة",
                 TitleEn = "Campaign",

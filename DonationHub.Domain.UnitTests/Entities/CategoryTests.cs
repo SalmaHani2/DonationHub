@@ -26,7 +26,8 @@ public class CategoryTests
         var campaignResult = Campaign.Create(
             Money.Create(100, "USD"),
             currentTime.AddDays(10),
-            currentTime);
+            currentTime,
+            Guid.NewGuid());
 
         var campaign = campaignResult.Value!;
 

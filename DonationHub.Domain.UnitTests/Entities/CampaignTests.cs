@@ -31,7 +31,8 @@ public class CampaignTests
         var result = Campaign.Create(
             CreateMoney(goalAmount),
             CurrentTime.AddDays(10),
-            CurrentTime);
+            CurrentTime,
+            Guid.NewGuid());
 
         return result.Value!;
     }
@@ -47,7 +48,8 @@ public class CampaignTests
         var result = Campaign.Create(
             goal,
             CurrentTime.AddDays(10),
-            CurrentTime);
+            CurrentTime,
+            Guid.NewGuid());
 
         // Assert
         result.IsSuccess.Should().BeFalse();
@@ -69,7 +71,8 @@ public class CampaignTests
         var result = Campaign.Create(
             CreateMoney(100),
             endDate,
-            CurrentTime);
+            CurrentTime,
+            Guid.NewGuid());
 
         // Assert
         result.IsSuccess.Should().BeFalse();

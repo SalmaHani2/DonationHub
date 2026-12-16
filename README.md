@@ -465,7 +465,6 @@ Unexpected exceptions are logged internally and returned to clients as generic H
 Error responses use:
 
 ```text
-application/problem+json
 ```
 
 They include:

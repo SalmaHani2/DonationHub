@@ -11,10 +11,7 @@ public class Result : IResult<Result>
     public Dictionary<string, string[]>? ValidationErrors
     { get; private set; }
 
-    private Result(
-        bool isSuccess,
-        Error? error,
-        Dictionary<string, string[]>? validationErrors)
+    private Result( bool isSuccess,Error? error, Dictionary<string, string[]>? validationErrors)
     {
         IsSuccess = isSuccess;
         Error = error;
@@ -26,9 +23,7 @@ public class Result : IResult<Result>
         return new Result(true, null, null);
     }
 
-    public static Result Failure(
-        Error error,
-        Dictionary<string, string[]>? validationErrors = null)
+    public static Result Failure( Error error, Dictionary<string, string[]>? validationErrors = null)
     {
         return new Result(false, error, validationErrors);
     }

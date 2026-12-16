@@ -1,11 +1,14 @@
 ﻿
-using DonationHub.Application.Campaigns.Commands.CreateCampaign;
-using DonationHub.Application.Campaigns.DTOs;
 using DonationHub.Application.Common.Behaviors;
 using DonationHub.Application.Common.Results;
+using DonationHub.Application.Features.Campaigns.Command.CreateCampaign;
+using DonationHub.Application.Features.Campaigns.DTOs;
 using FluentAssertions;
 using MediatR;
+using DonationHub.Application.Localization;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using Xunit;
 
 namespace DonationHub.UnitTests.Application;
@@ -19,7 +22,17 @@ public class ValidationBehaviorTests
         var timeProvider = new FakeTimeProvider(
             new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero));
 
-        var validator = new CreateCampaignCommandValidator(timeProvider);
+        var localizer = new Mock<IStringLocalizer<SharedResource>>();
+        localizer
+            .Setup(x => x[It.IsAny<string>()])
+            .Returns((string key) => new LocalizedString(key, key));
+        localizer
+            .Setup(x => x[It.IsAny<string>(), It.IsAny<object[]>()])
+            .Returns((string key, object[] _) => new LocalizedString(key, key));
+
+        var validator = new CreateCampaignCommandValidator(
+            timeProvider,
+            localizer.Object);
 
         var behavior =
             new ValidationBehavior<

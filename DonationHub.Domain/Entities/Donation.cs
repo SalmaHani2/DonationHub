@@ -22,6 +22,8 @@ public class Donation : Entity
     public string? ReceiptNumber { get; private set; }
     public string? ReceiptFileName { get; private set; }
 
+    public byte[] RowVersion { get; private set; } = null!;
+
     public Campaign Campaign { get; private set; } = null!;
 
     private Donation()
@@ -29,31 +31,42 @@ public class Donation : Entity
     }
 
     public static Result<Donation> Create(
+        Guid campaignId,
+        Guid donorUserId,
         Money amount,
         decimal minAmount,
         decimal maxAmount,
         DateTime currentTime)
     {
+        if (campaignId == Guid.Empty)
+            return Result<Donation>.Failure(
+                new Error(
+                    "Donation.CampaignRequired",
+                    "Campaign is required.",
+                    ErrorType.Validation));
+
+        if (donorUserId == Guid.Empty)
+            return Result<Donation>.Failure(
+                new Error(
+                    "Donation.DonorRequired",
+                    "Donor is required.",
+                    ErrorType.Validation));
+
         if (amount is null)
-        {
             return Result<Donation>.Failure(
                 new Error(
                     "Donation.AmountRequired",
                     "Donation amount is required.",
                     ErrorType.Validation));
-        }
 
         if (amount.Amount < minAmount || amount.Amount > maxAmount)
-        {
             return Result<Donation>.Failure(
-                new Error(
-                    "Donation.AmountOutOfRange",
-                    "Donation amount must be within the allowed range.",
-                    ErrorType.Validation));
-        }
+                ErrorCatalog.Donation.AmountOutOfRange);
 
         var donation = new Donation
         {
+            CampaignId = campaignId,
+            DonorUserId = donorUserId,
             Amount = amount,
             Status = DonationStatus.Pending,
             CreatedAt = currentTime
@@ -62,19 +75,37 @@ public class Donation : Entity
         return Result<Donation>.Success(donation);
     }
 
-    public Result MarkAsSucceeded(DateTime currentTime)
+    public Result MarkAsSucceeded(
+        DateTime currentTime,
+        string receiptNumber)
     {
         if (IsFinalState())
-        {
             return Result.Failure(
                 new Error(
                     "Donation.FinalState",
                     "A final donation state cannot be changed.",
                     ErrorType.Conflict));
+
+        if (string.IsNullOrWhiteSpace(receiptNumber))
+            return Result.Failure(
+                new Error(
+                    "Donation.ReceiptRequired",
+                    "Receipt number is required.",
+                    ErrorType.Validation));
+
+        if (string.IsNullOrWhiteSpace(receiptNumber))
+        {
+            return Result.Failure(
+                new Error(
+                    "Donation.ReceiptRequired",
+                    "Receipt number is required.",
+                    ErrorType.Validation));
         }
 
         Status = DonationStatus.Succeeded;
         CompletedAt = currentTime;
+        ReceiptNumber = receiptNumber;
+        ReceiptNumber = receiptNumber;
 
         return Result.Success();
     }
@@ -84,22 +115,18 @@ public class Donation : Entity
         DateTime currentTime)
     {
         if (IsFinalState())
-        {
             return Result.Failure(
                 new Error(
                     "Donation.FinalState",
                     "A final donation state cannot be changed.",
                     ErrorType.Conflict));
-        }
 
         if (string.IsNullOrWhiteSpace(failureReason))
-        {
             return Result.Failure(
                 new Error(
                     "Donation.FailureReasonRequired",
                     "Failure reason is required.",
                     ErrorType.Validation));
-        }
 
         Status = DonationStatus.Failed;
         FailureReason = failureReason;

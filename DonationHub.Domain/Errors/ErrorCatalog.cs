@@ -52,9 +52,6 @@ public static class ErrorCatalog
             ErrorType.Conflict
         );
     }
-
-
-
     public static class Donation
     {
         public static readonly Error NotFound = new(
@@ -64,10 +61,9 @@ public static class ErrorCatalog
         );
 
         public static readonly Error AmountOutOfRange = new(
-            "Donation.AmountOutOfRange",
-            "Donation amount is outside the allowed range.",
-            ErrorType.UnprocessableEntity
-        );
+             "Donation.AmountOutOfRange",
+             "Donation amount is outside the allowed range.",
+             ErrorType.Validation);
 
         public static readonly Error InvalidState = new(
             "Donation.InvalidState",
@@ -125,7 +121,10 @@ public static class ErrorCatalog
             "Campaign.NotFound",
             "Campaign not found.",
             ErrorType.NotFound);
-
+        public static readonly Error Forbidden = new(
+            "Campaign.Forbidden",
+            "You are not allowed to manage this campaign.",
+            ErrorType.Forbidden);
         public static readonly Error NotActive = new(
             "Campaign.NotActive",
             "Campaign is not active.",

@@ -1,7 +1,7 @@
 ﻿
 using DonationHub.Application.Common.Errors;
 using DonationHub.Application.Common.Results;
-using DonationHub.Application.Identity;
+using DonationHub.Application.Features.Identity;
 using Microsoft.AspNetCore.Identity;
 
 namespace DonationHub.Infrastructure.Identity;

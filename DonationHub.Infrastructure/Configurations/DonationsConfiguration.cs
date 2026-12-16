@@ -1,9 +1,10 @@
-﻿using DonationHub.Domain.Entities;
+﻿
+using DonationHub.Domain.Entities;
 using DonationHub.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-public class DonationConfiguration: IEntityTypeConfiguration<Donation>
+public class DonationConfiguration : IEntityTypeConfiguration<Donation>
 {
     public void Configure(EntityTypeBuilder<Donation> builder)
     {
@@ -21,7 +22,13 @@ public class DonationConfiguration: IEntityTypeConfiguration<Donation>
 
         builder.HasIndex(d => d.DonorUserId);
 
-       
+        builder.Property(d => d.RowVersion)
+            .IsRowVersion();
+
+        builder.HasIndex(d => d.ReceiptNumber)
+            .IsUnique()
+            .HasFilter("[ReceiptNumber] IS NOT NULL");
+
         builder.OwnsOne(d => d.Amount, money =>
         {
             money.Property(m => m.Amount)

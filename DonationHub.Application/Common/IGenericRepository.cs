@@ -21,6 +21,14 @@ namespace DonationHub.Application.Common
         void SetOriginalRowVersion(
             T entity,
             byte[] rowVersion);
+        Task ReloadAsync(T entity, CancellationToken cancellationToken);
         Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken);
+        Task<PagedList<T>> GetPagedAsync(
+    int page,
+    int pageSize,
+    CancellationToken cancellationToken,
+    Expression<Func<T, bool>>? predicate = null,
+    Func<IQueryable<T>, IOrderedQueryable<T>>? orderBy = null,
+    params Expression<Func<T, object>>[] includes);
     }
 }

@@ -1,4 +1,4 @@
-﻿using DonationHub.Application.Admin.Options;
+﻿using DonationHub.Application.Features.Admin.Options;
 using DonationHub.Domain.Entities;
 using DonationHub.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;

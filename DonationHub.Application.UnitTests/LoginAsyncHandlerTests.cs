@@ -1,9 +1,9 @@
 ﻿
-using DonationHub.Application.Auth.Auth;
-using DonationHub.Application.Auth.Commands.Login;
-using DonationHub.Application.Auth.Options;
 using DonationHub.Application.Common;
-using DonationHub.Application.Identity;
+using DonationHub.Application.Features.Auth.Commands.LoginAsync;
+using DonationHub.Application.Features.Auth.DTOs;
+using DonationHub.Application.Features.Auth.Options;
+using DonationHub.Application.Features.Identity;
 using DonationHub.Application.Tokens;
 using FluentAssertions;
 using Microsoft.Extensions.Options;

@@ -1,14 +1,16 @@
 ﻿
-using DonationHub.Application.Campaigns.Commands.UpdateCampaign;
-using DonationHub.Application.Campaigns.DTOs;
+using DonationHub.Application.Features.Campaigns.DTOs;
 using DonationHub.Application.Common;
 using DonationHub.Domain.Common;
 using DonationHub.Domain.Entities;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Xunit;
 using System.Runtime.CompilerServices;
+using System.Security.Claims;
+using DonationHub.Application.Features.Campaigns.Command.UpdateCampaign;
 
 namespace DonationHub.UnitTests.Application;
 
@@ -17,12 +19,20 @@ public class UpdateCampaignCommandHandlerTests
     private readonly Mock<IUnitOfWorks> _unitOfWork = new();
     private readonly Mock<IGenericRepository<Campaign>> _campaignRepository = new();
     private readonly Mock<IGenericRepository<Category>> _categoryRepository = new();
+    private readonly Mock<IAuthorizationService> _authorizationService = new();
 
     private readonly FakeTimeProvider _timeProvider = new(
         new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero));
 
     public UpdateCampaignCommandHandlerTests()
     {
+        _authorizationService
+            .Setup(x => x.AuthorizeAsync(
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<object>(),
+                "CampaignOwnership"))
+            .ReturnsAsync(AuthorizationResult.Success());
+
         _unitOfWork
             .Setup(x => x.Repository<Campaign>())
             .Returns(_campaignRepository.Object);
@@ -45,7 +55,8 @@ public class UpdateCampaignCommandHandlerTests
 
         var handler = new UpdateCampaignCommandHandler(
             _unitOfWork.Object,
-            _timeProvider);
+            _timeProvider,
+            _authorizationService.Object);
 
         // Act
         var result = await handler.Handle(
@@ -73,7 +84,8 @@ public class UpdateCampaignCommandHandlerTests
         var campaignResult = Campaign.Create(
             Money.Create(100, "USD"),
             now.AddDays(10),
-            now);
+            now,
+            Guid.NewGuid());
 
         var campaign = campaignResult.Value!;
 
@@ -102,7 +114,8 @@ public class UpdateCampaignCommandHandlerTests
 
         var handler = new UpdateCampaignCommandHandler(
             _unitOfWork.Object,
-            _timeProvider);
+            _timeProvider,
+            _authorizationService.Object);
 
         // Act
         var result = await handler.Handle(
@@ -139,6 +152,15 @@ public class UpdateCampaignCommandHandlerTests
                 EndDate = _timeProvider.GetUtcNow().UtcDateTime.AddDays(20),
                 CategoryId = categoryId ?? Guid.NewGuid(),
                 RowVersion = Convert.ToBase64String(new byte[] { 1, 2, 3 })
-            });
+            },
+            new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    new[]
+                    {
+                        new Claim(
+                            ClaimTypes.NameIdentifier,
+                            Guid.NewGuid().ToString())
+                    },
+                    "Test")));
     }
 }

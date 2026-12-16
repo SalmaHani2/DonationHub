@@ -1,9 +1,11 @@
-﻿
-using DonationHub.Application.Admin.Options;
-using DonationHub.Application.Auth.Options;
+﻿using DonationHub.Application.Abstractions.Caching;
 using DonationHub.Application.Common;
-using DonationHub.Application.Identity;
+using DonationHub.Application.Features.Admin.Options;
+using DonationHub.Application.Features.Auth.Options;
+using DonationHub.Application.Features.Identity;
+using DonationHub.Application.Abstractions.Payments;
 using DonationHub.Application.Tokens;
+using DonationHub.Infrastructure.Caching;
 using DonationHub.Infrastructure.Identity;
 using DonationHub.Infrastructure.Persistence;
 using DonationHub.Infrastructure.Persistence.Interceptors;
@@ -127,9 +129,23 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWorks, UnitOfWork>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IReceiptNumberGenerator, SqlReceiptNumberGenerator>();
 
 
         services.AddSingleton<TimeProvider>(TimeProvider.System);
+
+        // Cache
+        //services.AddMemoryCache();
+
+        //services.AddScoped<ICacheService, MemoryCacheService>();
+        // Redis Cache
+        services.AddStackExchangeRedisCache(options =>
+        {
+            options.Configuration =
+                configuration.GetConnectionString("Redis");
+        });
+
+        services.AddScoped<ICacheService, RedisCacheService>();
         return services;
     }
 }
